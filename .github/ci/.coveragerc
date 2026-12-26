@@ -2,6 +2,4 @@
 branch = True
 relative_files = True
 source =
-    .github/ci
     bench/zbmk
-omit = .github/ci/tests/*

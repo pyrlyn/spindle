@@ -1,6 +1,8 @@
 package ci
 
-workflows: "sonarcloud.yml": {
+import shared "github.com/pyrlyn/ci/steps"
+
+workflows: sonarcloud: {
 	name: "SonarCloud"
 	on: {
 		push: branches: ["main"]
@@ -21,16 +23,13 @@ workflows: "sonarcloud.yml": {
 		"runs-on":         "ubuntu-latest"
 		"timeout-minutes": 20
 		steps: [{
-			uses: #checkout // v7.0.1
+			uses: shared.#Actions.checkout.ref
 			with: {
 				"fetch-depth":         0
 				"persist-credentials": false
 			}
 		}, {
-			uses: "cue-lang/setup-cue@b0e30e540a2dae47304ebf16586a5b2db023b61c" // v2
-			with: version: cueVersion
-		}, {
-			name: "Test CI generator and collect coverage"
+			name: "Test the benchmark scripts and collect coverage"
 			run: """
 				python3 -m venv "$RUNNER_TEMP/spindle-coverage"
 				"$RUNNER_TEMP/spindle-coverage/bin/python" -m pip install --disable-pip-version-check coverage==7.10.6
@@ -41,7 +40,7 @@ workflows: "sonarcloud.yml": {
 				"""
 		}, {
 			name: "SonarCloud scan"
-			uses: "SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079" // v9.0.0
+			uses: shared.#Actions.sonar.ref
 			env: SONAR_TOKEN: "${{ secrets.SONAR_TOKEN }}"
 		}]
 	}
