@@ -74,30 +74,29 @@ dispatch, and once per pull request, when it is opened or marked ready for revie
 later pushes start nothing; comment `/ci` or `run ci` on the pull request to run it for the last
 commit. A failed job cancels the rest of the run.
 
-1. Linux: `test (ubuntu-latest)` runs `zig build test --summary all`, and
+1. `Workflows match their CUE source` compares the workflow files with their CUE source.
+2. Linux: `test (ubuntu-latest)` runs `zig build test --summary all`, and
    `evented (ubuntu-latest)` runs the filtered `zig test` command above, followed by a check that
    fails the job if the evented tests were skipped.
-2. After both pass: the same as `test (windows-latest)`, `test (macos-latest)` and
+3. After both pass: the same as `test (windows-latest)`, `test (macos-latest)` and
    `evented (macos-latest)`.
 
 ### Workflow configuration (CUE)
 
-CUE is the source of truth for the workflows. Edit the files under
-[.github/ci](../.github/ci), not the generated files in
-[.github/workflows](../.github/workflows). The common CUE definitions share pinned
-tool/action versions. The runtime tests and SonarCloud still run on their
-existing GitHub-hosted runners.
+CUE is the source of truth for the workflows. Edit the files under [ci/cue](../ci/cue), not the
+generated files in [.github/workflows](../.github/workflows). The rules that every pyrlyn
+repository shares (when CI starts, concurrency, the `/ci` command, action pins) come from
+[pyrlyn/ci](https://github.com/pyrlyn/ci) at the commit in `ci/cue/revision`. The runtime tests and
+SonarCloud run on GitHub-hosted runners.
 
-Install [CUE v0.18.1](https://github.com/cue-lang/cue/releases/tag/v0.18.1)
-and make `cue` available on PATH, then run:
+`gen.sh` needs `cue` or `mise` on PATH:
 
 ```sh
-python3 .github/ci/render.py
-python3 .github/ci/render.py --check
-actionlint .github/workflows/*.yml
+bash ci/cue/gen.sh          # write the workflows
+bash ci/cue/gen.sh check    # fail when they differ
+bash ci/cue/gen.sh update   # take the newest pyrlyn/ci, then write them
 ```
 
-Commit the CUE changes and generated YAML together. The CI configuration
-workflow runs the read-only drift check for changes to the source or
-generated workflows; missing, edited, or unmanaged YAML fails the check.
+Commit the CUE changes and generated YAML together. The tests in [.github/ci/tests](../.github/ci/tests)
+cover the benchmark scripts; the SonarCloud workflow runs them and collects their coverage.
 There is no CUE dependency for building the Zig library.
