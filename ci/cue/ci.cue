@@ -6,7 +6,7 @@ import (
 )
 
 _checkout: {uses: shared.#Actions.checkout.ref}
-_mise:     "2026.12.11"
+_mise:     "2026.12.15"
 
 _installMise: {uses: shared.#Actions.mise.ref, with: version: _mise}
 
