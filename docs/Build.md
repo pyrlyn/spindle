@@ -10,7 +10,7 @@ tags:
 ## Toolchain
 
 - Zig 0.17.1, pinned in [`mise.toml`](../mise.toml) (`mise install` provides it; the file
-  requires mise 2026.12.11 or newer).
+  requires mise 2026.12.15 or newer).
 - No other dependencies. [`build.zig.zon`](../build.zig.zon) declares none.
 
 > [!note]
