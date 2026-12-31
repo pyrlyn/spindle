@@ -28,6 +28,10 @@ Coroutine libraries for Zig 0.17.1 in one package: stackless state machines, hel
 - [[API|API reference]]: the public surface of `state_machine`, `io` and `evented`.
 - [[benchmarks|Benchmarks]]: zbmk process-level reports, process sweep, analysis and backends by task count.
 
+## Plan
+
+- [[remaining-work|Remaining work]]: what is left to do, by priority.
+
 ## Reviews
 
 - [[2026-12-27-review-notes|Review notes (Dec 27)]]: remarks from the third review pass.
