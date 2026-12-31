@@ -31,7 +31,8 @@ File: [`src/state_machine.zig`](../src/state_machine.zig). Depends on `std.Threa
   ranges, without a state-machine task array; callback signature `fn(Context, Range, usize) void`.
   The `grain` controls claims; below `min_parallel_items` (or on one range/worker) the
   caller executes inline. Returns `PoolError` for cancellation, wrong owner or reentry.
-  No callback is active when it returns; cancellation can leave partial results.
+  No callback is active when it returns. `error.Canceled` means that at least one range was
+  skipped; a cancel flag set during the last range still returns success.
 - `max_threads` (64) and `worker_stack_size` (1 MiB).
 
 Reference: the `state_machine` section of [[API]]. See the source for full `Pool` and `claimTapered` contracts.
@@ -42,7 +43,7 @@ File: [`src/io.zig`](../src/io.zig). Depends on the `std.Io` interface only.
 
 - `spawnEach(io, group, n, function, ctx)`: runs `function(ctx, i)` for `i` in `0..n` inside
   an `Io.Group`. Indices are split into `4 * CPU count` contiguous blocks, one group task
-  per block.
+  per block; block lengths differ by at most one.
 - `Dispatcher(Msg, Ctx, handler)`: worker coroutines over a bounded `Io.Queue(Msg)`.
   Methods: `init`, `start`, `submit`, `submitMany`, `shutdown`, `cancel`.
 - `evented_available`: whether the standard library has an evented `Io` for the target.

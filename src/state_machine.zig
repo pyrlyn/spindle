@@ -312,8 +312,10 @@ pub const Pool = struct {
     /// mutate disjoint items; shared state requires caller synchronization.
     /// Context and all callback borrows must remain valid until return.
     /// No callback survives return. Cancellation is cooperative between
-    /// ranges; already claimed ranges may finish, and canceled work may
-    /// be partial. The serial fast path keeps identical range boundaries.
+    /// ranges; already claimed ranges finish. `error.Canceled` means that at
+    /// least one range was skipped: a flag set while the last range runs does
+    /// not turn finished work into an error. The serial fast path keeps
+    /// identical range boundaries.
     pub fn runRange(
         p: *Pool,
         comptime Context: type,
@@ -324,9 +326,9 @@ pub const Pool = struct {
     ) PoolError!void {
         try p.beginRun();
         defer p.running = false;
+        if (total == 0) return;
         if (rangeCanceled(opts.cancel)) return error.Canceled;
         const grain = @max(1, opts.grain);
-        if (total == 0) return;
         if (p.spawned == 0 or total <= grain or total < opts.min_parallel_items) {
             const outer = current_worker;
             current_worker = 0;
@@ -338,13 +340,14 @@ pub const Pool = struct {
                 work(ctx, .{ .start = start, .end = end }, 0);
                 start = end;
             }
-            if (rangeCanceled(opts.cancel)) return error.Canceled;
             return;
         }
         const Bulk = BulkShared(Context, work);
         var shared: Bulk = .{ .ctx = ctx, .total = total, .grain = grain, .cancel = opts.cancel };
         p.dispatch(&shared, Bulk.worker);
-        if (rangeCanceled(opts.cancel) or shared.canceled.load(.acquire)) return error.Canceled;
+        // Every worker is done and every claimed range has run, so the cursor
+        // stops short of `total` only when canceled workers left ranges behind.
+        if (shared.next.load(.monotonic) < total) return error.Canceled;
     }
 
     fn dispatch(p: *Pool, ctx: *anyopaque, work: *const fn (*anyopaque, usize) void) void {
@@ -397,7 +400,6 @@ fn BulkShared(comptime Context: type, comptime work: fn (Context, Range, usize) 
         grain: usize,
         cancel: ?*const std.atomic.Value(bool),
         next: std.atomic.Value(usize) = .init(0),
-        canceled: std.atomic.Value(bool) = .init(false),
 
         // CAS saturation at total prevents wrap even for maxInt(usize).
         // Job publication and completion still use Pool's release/acquire
@@ -418,10 +420,7 @@ fn BulkShared(comptime Context: type, comptime work: fn (Context, Range, usize) 
             current_worker = index;
             defer current_worker = outer;
             while (true) {
-                if (rangeCanceled(s.cancel)) {
-                    s.canceled.store(true, .release);
-                    return;
-                }
+                if (rangeCanceled(s.cancel)) return;
                 const range = s.claim() orelse return;
                 work(s.ctx, range, index);
             }
@@ -793,6 +792,42 @@ test "Pool.runRange boundary and cancellation" {
     c.cancel.store(false, .release);
     try pool.runRange(*Ctx, &c, 1, Ctx.countRange, .{});
     try testing.expectEqual(@as(usize, 1), c.count.load(.monotonic));
+}
+test "Pool.runRange reports cancellation only when a range was skipped" {
+    const total = 100;
+    const grain = 10;
+    const ranges = total / grain;
+    const Ctx = struct {
+        done: std.atomic.Value(usize) = .init(0),
+        cancel: std.atomic.Value(bool) = .init(false),
+        /// Number of the finished range that sets the flag.
+        cancel_at: usize,
+        fn work(c: *@This(), _: Range, _: usize) void {
+            if (c.done.fetchAdd(1, .acq_rel) + 1 == c.cancel_at) c.cancel.store(true, .release);
+        }
+    };
+    var pool: Pool = undefined;
+    pool.init(testing.io, .{ .threads = 4 });
+    defer pool.deinit();
+    const serial_only = total + 1;
+    for ([_]usize{ serial_only, 0 }) |min_parallel_items| {
+        // The last range sets the flag: everything ran, so this is success.
+        var last: Ctx = .{ .cancel_at = ranges };
+        try pool.runRange(*Ctx, &last, total, Ctx.work, .{ .grain = grain, .min_parallel_items = min_parallel_items, .cancel = &last.cancel });
+        try testing.expectEqual(@as(usize, ranges), last.done.load(.monotonic));
+        try testing.expect(last.cancel.load(.monotonic));
+        // The flag is still set: nothing to skip is success, one range is not.
+        try pool.runRange(*Ctx, &last, 0, Ctx.work, .{ .min_parallel_items = min_parallel_items, .cancel = &last.cancel });
+        try testing.expectError(error.Canceled, pool.runRange(*Ctx, &last, 1, Ctx.work, .{ .min_parallel_items = min_parallel_items, .cancel = &last.cancel }));
+        try testing.expectEqual(@as(usize, ranges), last.done.load(.monotonic));
+        // An earlier range sets it: the result says whether ranges are missing.
+        // Workers that already hold a claim finish it, so the parallel path
+        // may still complete everything.
+        var early: Ctx = .{ .cancel_at = 1 };
+        const result = pool.runRange(*Ctx, &early, total, Ctx.work, .{ .grain = grain, .min_parallel_items = min_parallel_items, .cancel = &early.cancel });
+        if (early.done.load(.monotonic) == ranges) try result else try testing.expectError(error.Canceled, result);
+        if (min_parallel_items == serial_only) try testing.expectEqual(@as(usize, 1), early.done.load(.monotonic));
+    }
 }
 test "Pool.runRange rejects foreign and nested calls without publication" {
     const Check = struct {

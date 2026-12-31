@@ -41,7 +41,14 @@ pub fn spawnEach(io: Io, group: *Io.Group, n: usize, comptime function: anytype,
     // One group task per contiguous block of indices, not per index: a task
     // costs an allocation and usually a thread handoff, a loop iteration does not.
     const blocks = @min(n, (std.Thread.getCpuCount() catch 1) * blocks_per_cpu);
-    for (0..blocks) |b| group.async(io, Block(function, @TypeOf(ctx)).run, .{ ctx, n * b / blocks, n * (b + 1) / blocks });
+    for (0..blocks) |b| group.async(io, Block(function, @TypeOf(ctx)).run, .{ ctx, blockStart(n, blocks, b), blockStart(n, blocks, b + 1) });
+}
+
+/// First index of block `b` when `0..n` is split into `blocks` blocks whose
+/// lengths differ by at most one (the longer ones first); `blockStart(n, blocks,
+/// blocks)` is `n`. No intermediate value exceeds `n`, so no `n` overflows.
+fn blockStart(n: usize, blocks: usize, b: usize) usize {
+    return n / blocks * b + @min(b, n % blocks);
 }
 
 /// Blocks per CPU in `spawnEach`: more than one so uneven tasks still balance.
@@ -192,6 +199,23 @@ test "Group: 10k tasks on Io.Threaded complete, on several threads" {
     try testing.expectEqual(@as(usize, n), rec.count.load(.monotonic));
     try testing.expectEqual(expectedSum(n), rec.sum.load(.monotonic));
     if ((std.Thread.getCpuCount() catch 1) > 1) try testing.expect(try rec.distinctThreads() >= 2);
+}
+
+test "blockStart covers every n without overflow" {
+    const max = std.math.maxInt(usize);
+    for ([_]usize{ 1, 7, 64, 1000, max / 8, max / 8 + 1, max - 1, max }) |n| {
+        for ([_]usize{ 1, 3, 8, 64 }) |cpus| {
+            const blocks = @min(n, cpus);
+            var end: usize = 0;
+            for (0..blocks) |b| {
+                try testing.expectEqual(end, blockStart(n, blocks, b));
+                end = blockStart(n, blocks, b + 1);
+                const len = end - blockStart(n, blocks, b);
+                try testing.expect(len == n / blocks or len == n / blocks + 1);
+            }
+            try testing.expectEqual(n, end);
+        }
+    }
 }
 
 const Sink = struct {
