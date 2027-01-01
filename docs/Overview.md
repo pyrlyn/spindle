@@ -40,9 +40,9 @@ What works today, as covered by the tests in `src/`:
 
 Known limits:
 
-> [!warning] `evented` runs in Debug builds only
-> Fiber switching in Zig 0.17.1 misbehaves in optimized builds, so `evented.available` is
-> false outside Debug unless the root file declares
+> [!warning] On macOS, `evented` runs in Debug builds only
+> Linux runs every build mode. Optimized builds for macOS have the same fix but are not
+> tested yet, so `evented.available` is false there unless the root file declares
 > `pub const spindle_evented_allow_optimized = true`. It is also false on targets other
 > than Linux and macOS and on Zig versions other than 0.17.1. See the `evented` section of [[design]] and
 > the [vendored backends README](../src/vendor/zig-0.17.1/README.md).

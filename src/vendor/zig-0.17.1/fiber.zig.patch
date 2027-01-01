@@ -1,0 +1,11 @@
+--- lib/std/Io/fiber.zig
++++ b/fiber.zig
+@@ -46 +45,0 @@
+-              .x1 = true,
+@@ -73 +72 @@
+-              .x30 = true,
++              .lr = true,
+@@ -150 +148,0 @@
+-              .x11 = true,
+@@ -262 +259,0 @@
+-              .rsi = true,

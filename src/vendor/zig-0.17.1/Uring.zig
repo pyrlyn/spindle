@@ -17,6 +17,7 @@ const fallbackSeed = Io.Threaded.fallbackSeed;
 const fd_t = linux.fd_t;
 const File = Io.File;
 const Io = std.Io;
+const fiber_switch = @import("fiber.zig");
 const IoUring = linux.IoUring;
 const iovec = std.posix.iovec;
 const iovec_const = std.posix.iovec_const;
@@ -95,8 +96,8 @@ csprng: Csprng,
 const Thread = struct {
     required_align: void align(4),
     thread: std.Thread,
-    idle_context: Io.fiber.Context,
-    current_context: *Io.fiber.Context,
+    idle_context: fiber_switch.Context,
+    current_context: *fiber_switch.Context,
     ready_queue: ?*Fiber,
     free_queue: ?*Fiber,
     io_uring: IoUring,
@@ -149,7 +150,7 @@ const Thread = struct {
 
 const Fiber = struct {
     required_align: void align(4),
-    context: Io.fiber.Context,
+    context: fiber_switch.Context,
     link: union {
         awaiter: ?*Fiber,
         group: struct { prev: ?*Fiber, next: ?*Fiber },
@@ -1138,8 +1139,8 @@ fn mainIdleEntry() callconv(.naked) void {
 
 fn mainIdle(
     ev: *Evented,
-    contexts: *const Io.fiber.Switch,
-) callconv(.withStackAlign(.c, @max(@alignOf(Thread), @alignOf(Io.fiber.Context)))) noreturn {
+    contexts: *const fiber_switch.Switch,
+) callconv(.withStackAlign(.c, @max(@alignOf(Thread), @alignOf(fiber_switch.Context)))) noreturn {
     const message: *const SwitchMessage = @fieldParentPtr("contexts", contexts);
     message.handle(ev);
     ev.idle(&ev.threads.allocated[0]);
@@ -1270,7 +1271,7 @@ fn idle(ev: *Evented, thread: *Thread) void {
 }
 
 const SwitchMessage = struct {
-    contexts: Io.fiber.Switch,
+    contexts: fiber_switch.Switch,
     pending_task: PendingTask,
 
     const PendingTask = union(enum) {
@@ -1359,7 +1360,7 @@ const SwitchMessage = struct {
 };
 
 inline fn contextSwitch(message: *const SwitchMessage) *const SwitchMessage {
-    return @fieldParentPtr("contexts", Io.fiber.contextSwitch(&message.contexts));
+    return @fieldParentPtr("contexts", fiber_switch.contextSwitch(&message.contexts));
 }
 
 fn crashHandler(userdata: ?*anyopaque) void {
@@ -1419,7 +1420,7 @@ const AsyncClosure = struct {
 
     fn call(
         closure: *AsyncClosure,
-        contexts: *const Io.fiber.Switch,
+        contexts: *const fiber_switch.Switch,
     ) callconv(.withStackAlign(.c, @alignOf(AsyncClosure))) noreturn {
         const message: *const SwitchMessage = @fieldParentPtr("contexts", contexts);
         const ev = closure.evented;
@@ -1805,7 +1806,7 @@ const Group = struct {
 
         fn call(
             closure: *Group.AsyncClosure,
-            contexts: *const Io.fiber.Switch,
+            contexts: *const fiber_switch.Switch,
         ) callconv(.withStackAlign(.c, @alignOf(Group.AsyncClosure))) noreturn {
             const message: *const SwitchMessage = @fieldParentPtr("contexts", contexts);
             const ev = closure.evented;

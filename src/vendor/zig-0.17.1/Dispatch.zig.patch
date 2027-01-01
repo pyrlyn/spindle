@@ -1,10 +1,20 @@
 --- lib/std/Io/Dispatch.zig
 +++ b/Dispatch.zig
-@@ -45,0 +46 @@
+@@ -18,0 +19 @@
++const fiber_switch = @import("fiber.zig");
+@@ -45,0 +47 @@
 +fiber_allocation_size: usize,
-@@ -196 +196,0 @@
+@@ -71,2 +73,2 @@
+-    main_context: Io.fiber.Context,
+-    current_context: ?*Io.fiber.Context,
++    main_context: fiber_switch.Context,
++    current_context: ?*fiber_switch.Context,
+@@ -102 +104 @@
+-    context: Io.fiber.Context,
++    context: fiber_switch.Context,
+@@ -196 +197,0 @@
 -    const min_stack_size = 60 * 1024 * 1024;
-@@ -201,7 +201,10 @@
+@@ -201,7 +202,10 @@
 -    const allocation_size = std.mem.alignForward(
 -        usize,
 -        max_closure_align.max(max_context_align).forward(
@@ -22,43 +32,49 @@
 +            std.heap.page_size_max,
 +        ) + if (compact) @as(usize, 4096) else 0;
 +    }
-@@ -210 +213 @@
+@@ -210 +214 @@
 -        return @ptrCast(try ev.allocator().alignedAlloc(u8, .of(Fiber), allocation_size));
 +        return @ptrCast(try ev.allocator().alignedAlloc(u8, .of(Fiber), ev.fiber_allocation_size));
-@@ -214 +217 @@
+@@ -214 +218 @@
 -        ev.allocator().free(fiber.allocatedSlice());
 +        ev.allocator().free(fiber.allocatedSlice(ev.fiber_allocation_size));
-@@ -217 +220 @@
+@@ -217 +221 @@
 -    fn allocatedSlice(f: *Fiber) []align(@alignOf(Fiber)) u8 {
 +    fn allocatedSlice(f: *Fiber, allocation_size: usize) []align(@alignOf(Fiber)) u8 {
-@@ -221,2 +224,2 @@
+@@ -221,2 +225,2 @@
 -    fn allocatedEnd(f: *Fiber) [*]u8 {
 -        const allocated_slice = f.allocatedSlice();
 +    fn allocatedEnd(f: *Fiber, allocation_size: usize) [*]u8 {
 +        const allocated_slice = f.allocatedSlice(allocation_size);
-@@ -471,0 +475 @@
+@@ -471,0 +476 @@
 +    compact_stacks: bool = false,
-@@ -506,0 +511 @@
+@@ -506,0 +512 @@
 +        .fiber_allocation_size = Fiber.allocationSize(options.compact_stacks),
-@@ -991 +996 @@
+@@ -626 +632 @@
+-    contexts: Io.fiber.Switch,
++    contexts: fiber_switch.Switch,
+@@ -712 +718 @@
+-    return @fieldParentPtr("contexts", Io.fiber.contextSwitch(&message.contexts));
++    return @fieldParentPtr("contexts", fiber_switch.contextSwitch(&message.contexts));
+@@ -991 +997 @@
 -    fn fromFiber(fiber: *Fiber) *AsyncClosure {
 +    fn fromFiber(fiber: *Fiber, allocation_size: usize) *AsyncClosure {
-@@ -993 +998 @@
+@@ -993 +999 @@
 -            @intFromPtr(fiber.allocatedEnd()) - Fiber.max_context_size,
 +            @intFromPtr(fiber.allocatedEnd(allocation_size)) - Fiber.max_context_size,
-@@ -1067 +1072 @@
+@@ -1067 +1073 @@
 -    const closure: *AsyncClosure = .fromFiber(fiber);
 +    const closure: *AsyncClosure = .fromFiber(fiber, ev.fiber_allocation_size);
-@@ -1333 +1338 @@
+@@ -1333 +1339 @@
 -        fn fromFiber(fiber: *Fiber) *Group.AsyncClosure {
 +        fn fromFiber(fiber: *Fiber, allocation_size: usize) *Group.AsyncClosure {
-@@ -1335 +1340 @@
+@@ -1335 +1341 @@
 -                @intFromPtr(fiber.allocatedEnd()) - Fiber.max_context_size,
 +                @intFromPtr(fiber.allocatedEnd(allocation_size)) - Fiber.max_context_size,
-@@ -1407 +1412 @@
+@@ -1407 +1413 @@
 -    const closure: *Group.AsyncClosure = .fromFiber(fiber);
 +    const closure: *Group.AsyncClosure = .fromFiber(fiber, ev.fiber_allocation_size);
-@@ -2137 +2141,0 @@
+@@ -2137 +2142,0 @@
 -                .net_accept => @panic("TODO implement batched net_accept"),
-@@ -2200 +2203,0 @@
+@@ -2200 +2204,0 @@
 -        .net_accept => @panic("TODO implement batched net_accept"),

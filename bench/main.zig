@@ -10,8 +10,8 @@ const Io = std.Io;
 
 const is_windows = builtin.os.tag == .windows;
 
-/// Lets `spindle.evented` run in this ReleaseFast binary despite the
-/// upstream fiber bug in optimized builds (see `evented.allow_optimized`).
+/// Lets `spindle.evented` run in this ReleaseFast binary on macOS too, where
+/// optimized builds are not tested yet (see `evented.allow_optimized`).
 /// A crashing `ev-*` variant is reported as failed, not hidden.
 pub const spindle_evented_allow_optimized = true;
 const ev = coro.evented;

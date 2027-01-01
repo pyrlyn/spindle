@@ -21,6 +21,9 @@ Otherwise the upstream 60 MiB capacity is preserved. Compact stacks require
 bounded caller stack use and are not a drop-in promise of equal capacity. `spindle.evented` uses these
 files only when built with Zig 0.17.1. Drop them once upstream compiles again.
 
+`fiber.zig` is the 0.17.1 file with a corrected clobber list (bugs 6 and 7 below). Both
+backends use it instead of `std.Io.fiber`.
+
 Known upstream runtime bugs in `Dispatch.zig` (macOS); `spindle.evented` works
 around the first two:
 
@@ -52,5 +55,23 @@ Upstream runtime bug in `Uring.zig` (Linux), fixed in the vendored copy:
    `Dispatcher` runs hit it in the first runtime every time on a 4-vCPU Linux VM.
    Fix: on the idle context, `Group.lock` spins until the lock is free. The
    holder is a fiber on another thread inside a few list operations.
+
+Upstream bugs in `fiber.zig`, fixed in the vendored copy. They break optimized builds:
+
+6. `contextSwitch` takes the message in `rsi` (`x1` on aarch64, `a1` on riscv64) and
+   also lists that register as clobbered. An operand must not be a clobber: GCC and
+   Clang reject it in C, Zig passes it on to LLVM, which then may leave out the
+   instruction that loads the register. In a ReleaseSafe build for x86_64 Linux,
+   `idle` entered the assembly with its own `thread` argument still in `rsi` and
+   crashed on the first switch. Fix: the register is no longer a clobber. It is the
+   output, so the compiler already knows that it changes.
+7. On aarch64 the clobber `x30` has no effect, because LLVM knows that register only as
+   `lr`. The optimizer keeps a value in it across the switch and reads what another
+   fiber left there. In a ReleaseFast test build for aarch64 macOS this was so at 37 of
+   56 switches, mostly with the pointer to the runtime. Fix: the clobber is `lr`; none
+   of the 56 is left.
+
+Bug 6 is checked by running the tests on x86_64 Linux. The aarch64 code was read, not
+run, and the riscv64 code was not looked at.
 
 License: MIT (Zig contributors), see `LICENSE` in this directory.

@@ -16,6 +16,7 @@ const Evented = @This();
 const fallbackSeed = Io.Threaded.fallbackSeed;
 const File = Io.File;
 const Io = std.Io;
+const fiber_switch = @import("fiber.zig");
 const iovec = std.posix.iovec;
 const iovec_const = std.posix.iovec_const;
 const log = std.log.scoped(.dispatch);
@@ -69,8 +70,8 @@ csprng_mutex: Mutex,
 csprng: Csprng,
 
 const Thread = struct {
-    main_context: Io.fiber.Context,
-    current_context: ?*Io.fiber.Context,
+    main_context: fiber_switch.Context,
+    current_context: ?*fiber_switch.Context,
     seed_csprng: c.dispatch.once_t,
     csprng: Csprng,
 
@@ -100,7 +101,7 @@ const Thread = struct {
 const Fiber = struct {
     required_align: void align(4),
     evented: *Evented,
-    context: Io.fiber.Context,
+    context: fiber_switch.Context,
     link: union {
         awaiter: ?*Fiber,
         group: struct { prev: ?*Fiber, next: ?*Fiber },
@@ -628,7 +629,7 @@ fn mainLoop(ev: *Evented, message: *const SwitchMessage) callconv(.c) noreturn {
 }
 
 const SwitchMessage = struct {
-    contexts: Io.fiber.Switch,
+    contexts: fiber_switch.Switch,
     pending_task: PendingTask,
 
     const PendingTask = union(enum) {
@@ -714,7 +715,7 @@ const SwitchMessage = struct {
 };
 
 inline fn contextSwitch(message: *const SwitchMessage) *const SwitchMessage {
-    return @fieldParentPtr("contexts", Io.fiber.contextSwitch(&message.contexts));
+    return @fieldParentPtr("contexts", fiber_switch.contextSwitch(&message.contexts));
 }
 
 const Cancelable = struct {
