@@ -10,7 +10,8 @@ tags:
 Remarks from a review of `main` at `ffd8270`: the changes since Dec 24 (persistent `Pool` range
 execution, owner-checked channel and semaphore APIs, the zbmk and paired benchmark scripts) and
 a pass over `src/rt/queue.zig`, `src/io.zig` and `src/state_machine.zig`. No wrong results were
-found; these are design and robustness points.
+found; these are design and robustness points. Both are fixed since; the line numbers refer to the
+reviewed commit.
 
 ## 1. `Pool.runRange` reports `error.Canceled` after finishing every range
 

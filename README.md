@@ -86,11 +86,11 @@ of speedup. Below it, or when a single range covers the input, callbacks run
 inline on worker 0 without waking helper threads. Otherwise fixed-grain
 ranges are claimed exactly once and all workers finish before return.
 Callbacks may access disjoint items; synchronization of shared state is the
-caller’s responsibility. Cancellation is checked between ranges and can
-leave a partial result. A pool must remain at its initialized address and
-be used by its initializing thread; the checked bulk entry point rejects
-foreign-thread and reentrant calls. Legacy `run` and `deinit` fail fast
-on those invalid calls.
+caller’s responsibility. Cancellation is checked between ranges;
+`error.Canceled` means that at least one range was skipped. A pool must
+remain at its initialized address and be used by its initializing thread;
+the checked bulk entry point rejects foreign-thread and reentrant calls.
+Legacy `run` and `deinit` fail fast on those invalid calls.
 
 ## Tests
 
