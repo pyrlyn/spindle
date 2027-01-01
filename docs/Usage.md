@@ -32,7 +32,7 @@ In code: `const coro = @import("spindle");`.
 | many batches of such tasks, one after another | `coro.state_machine.Pool` |
 | code written against `std.Io` | `coro.io` |
 | tasks that wait on each other, channels, timers or sockets, without a thread per task | `coro.rt` |
-| blocking-style code that should suspend a fiber (Linux and macOS, Debug builds) | `coro.evented` |
+| blocking-style code that should suspend a fiber (Linux; macOS in Debug builds) | `coro.evented` |
 
 [[benchmarks]] has measurements for the first three.
 
@@ -121,7 +121,7 @@ _ = f.await(io);
 ```
 
 `Runtime.init` is a compile error when `ev.available` is false, so check that constant
-first when the code must build for other targets or in optimized modes.
+first when the code must build for other targets, or for macOS in optimized modes.
 The `evented` section of [[design]] lists the caveats, and [[API]] the full surface.
 
 ## Configuration
@@ -130,4 +130,4 @@ There are no configuration files or environment variables for the library. Behav
 set through option structs: `ParallelOptions`, `PoolOptions` and `RunOptions` in
 `state_machine`, `rt.Options`, and `evented.Runtime.Options`. One comptime switch exists:
 `pub const spindle_evented_allow_optimized = true` in the root source file enables
-`evented` in optimized builds despite the upstream fiber bug.
+`evented` in optimized builds for macOS, which are not tested yet.

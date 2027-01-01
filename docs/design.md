@@ -88,9 +88,11 @@ var limit: ev.Limiter = .init(io, &permits); // at most 8 holders, FIFO
 `Scope`, `Channel` and `Limiter` only need an `Io`, so they also work on `std.Io.Threaded`.
 Caveats with Zig 0.17.1 (details in `src/vendor/zig-0.17.1/README.md`):
 * `std.Io.Evented` does not compile upstream. `evented` therefore uses patched copies of
-  `Io/Uring.zig` and `Io/Dispatch.zig`; the patches only remove stale `net_accept` prongs.
-* Upstream fiber switching misbehaves in optimized builds: a single spawn plus await aborts or returns
-  garbage. `evented.available` is therefore false outside Debug, unless the root file sets
+  `Io/Uring.zig`, `Io/Dispatch.zig` and `Io/fiber.zig`.
+* Upstream fiber switching breaks in optimized builds, because the clobber list of its assembly is
+  wrong. The copy of `Io/fiber.zig` corrects it. Linux runs in every build mode; macOS is not tested
+  in optimized builds yet, so
+  `evented.available` is false there unless the root file sets
   `pub const spindle_evented_allow_optimized = true`.
 * On libdispatch, canceling a fiber that is in `sleep` or blocked on a contended queue is
   broken upstream. The tests that need it are skipped on macOS.

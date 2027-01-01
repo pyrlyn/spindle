@@ -50,9 +50,16 @@ workflows: ci: {
 			}, {
 				run: "zig version"
 			}, {
-				name:  "Evented runtime tests (Debug; optimized builds hit an upstream fiber bug)"
+				name:  "Evented runtime tests (Debug)"
 				run:   #"zig test src/root.zig --test-filter evented 2>&1 | tee evented.log; test "${PIPESTATUS[0]}" -eq 0"#
 				shell: "bash"
+			}, {
+				name: "Evented runtime tests (optimized)"
+				run: """
+					zig test -Osafe src/root.zig --test-filter evented
+					zig test -Ofast src/root.zig --test-filter evented
+
+					"""
 			}, {
 				name:  "Fail if the evented tests were all skipped"
 				shell: "bash"
@@ -89,7 +96,7 @@ workflows: ci: {
 			steps: [_checkout, _installMise, {
 				run: "zig version"
 			}, {
-				name:  "Evented runtime tests (Debug; optimized builds hit an upstream fiber bug)"
+				name:  "Evented runtime tests (Debug; optimized builds are not tested on macOS yet)"
 				run:   #"zig test src/root.zig --test-filter evented 2>&1 | tee evented.log; test "${PIPESTATUS[0]}" -eq 0"#
 				shell: "bash"
 			}, {

@@ -40,11 +40,13 @@ Tests live next to the code in `src/*.zig` and in
 compiling: `README example` in [`src/root.zig`](../src/root.zig) and `docs/rt.md example`
 in `src/rt/tests.zig`.
 
-The `evented` tests need a Debug build, because the runtime is disabled in optimized
-builds. CI runs them on their own:
+On macOS the `evented` tests need a Debug build, because the runtime is disabled in optimized
+builds there. CI runs them on their own, on Linux also in optimized builds:
 
 ```sh
 zig test src/root.zig --test-filter evented
+zig test -Osafe src/root.zig --test-filter evented
+zig test -Ofast src/root.zig --test-filter evented
 ```
 
 Some `evented` tests are skipped on macOS; the

@@ -19,8 +19,8 @@
 //! Backends: io_uring on Linux and libdispatch on macOS (aarch64/x86_64),
 //! through the patched copies in `vendor/zig-0.17.1` (see its README:
 //! `std.Io.Evented` does not compile in Zig 0.17.x). `available` is false
-//! elsewhere, and in optimized builds (see `allow_optimized`); `Runtime`
-//! cannot be used then.
+//! elsewhere, and in optimized builds for macOS (see `allow_optimized`);
+//! `Runtime` cannot be used then.
 const std = @import("std");
 const builtin = @import("builtin");
 const Io = std.Io;
@@ -42,18 +42,18 @@ pub const backend: enum { none, io_uring, dispatch } = if (Backend == void) .non
     else => unreachable,
 };
 
-/// Upstream fiber switching is broken in optimized builds of Zig 0.17.1:
-/// a single `concurrent` + `await` aborts with an assertion in
-/// `Future.await` (ReleaseSafe, io_uring), returns a garbage result
-/// (ReleaseFast, libdispatch) or segfaults (ReleaseSmall, libdispatch).
-/// The runtime is therefore only enabled in Debug builds, unless the root
-/// file declares `pub const spindle_evented_allow_optimized = true`
-/// (the benchmarks do this, to measure despite the bug).
+/// Set by `pub const spindle_evented_allow_optimized = true` in the root file:
+/// turns the runtime on in optimized builds for macOS, where they are not
+/// tested yet. Linux needs no such flag.
+///
+/// Optimized builds used to fail because the assembly of
+/// `std.Io.fiber.contextSwitch` in Zig 0.17.1 has a wrong clobber list. The
+/// vendored copy corrects it (vendor/zig-0.17.1/README.md, bugs 6 and 7).
 pub const allow_optimized = @hasDecl(root, "spindle_evented_allow_optimized") and root.spindle_evented_allow_optimized;
 const root = @import("root");
 
 /// True when `Runtime` works on this target and build mode.
-pub const available = Backend != void and (builtin.mode == .debug or allow_optimized);
+pub const available = Backend != void and (builtin.mode == .debug or backend == .io_uring or allow_optimized);
 
 /// Owns one evented `Io` instance.
 ///
